@@ -87,3 +87,5 @@
 @media (prefers-reduced-motion: no-preference) {
   .palm-ui-category-scroller__viewport { scroll-behavior: smooth; }
 }
+
+.palm-ui-category-scroller__edge[hidden] { display: none; }

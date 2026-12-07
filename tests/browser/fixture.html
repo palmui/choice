@@ -1,0 +1,18 @@
+<!doctype html><html lang="en" data-palm-theme="midnight"><meta charset="utf-8"><title>Choice binding contracts</title>
+<div id="chips" aria-label="Filters" class="palm-ui-choice-chips" data-variant="solid"><button class="palm-ui-choice-chip">One</button><button class="palm-ui-choice-chip" disabled>Two</button><button class="palm-ui-choice-chip">Three</button></div>
+<div id="tones" aria-label="Tones" class="palm-ui-tone-picker"><button>Default</button><button>Blue</button></div>
+<div id="rating" aria-label="Rating" class="palm-ui-rating-picker__options"><button>One</button><button>Seven</button></div>
+<div class="palm-ui-category-scroller" style="width: 200px" id="scroll"><div class="palm-ui-category-scroller__edge" style="left:0"><button id="left">Left</button></div><div class="palm-ui-category-scroller__viewport" id="viewport" tabindex="-1"><div class="palm-ui-category-scroller__track" id="track" style="width:700px"><button role="radio">First</button><button role="radio" style="margin-left:570px">Last</button></div></div><div class="palm-ui-category-scroller__edge" style="right:0"><button id="right">Right</button></div></div>
+<script type="module">
+import '@palmui/tokens/palm.css'
+import '../../styles/index.css'
+import {mountChoiceChips,mountRadioChoices,mountRatingPicker,mountCategoryScroller} from '../../dist/index.js'
+const el=id=>document.getElementById(id)
+const items=(id,values)=>[...el(id).querySelectorAll('button')].map((button,i)=>({button,value:values[i]}))
+window.changes=[]
+window.chips=mountChoiceChips(el('chips'),items('chips',[1,2,3]),{mode:'single',value:1,onChange:value=>changes.push(value)})
+window.tones=mountRadioChoices(el('tones'),items('tones',[null,'blue']),{value:null})
+window.rating=mountRatingPicker(el('rating'),items('rating',[1,7]))
+window.scroller=mountCategoryScroller(el('viewport'),el('track'),el('left'),el('right'))
+document.body.dataset.ready='true'
+</script></html>
