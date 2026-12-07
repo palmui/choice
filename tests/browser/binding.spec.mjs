@@ -30,3 +30,39 @@ test('scroll chrome responds to scroll position and releases listeners',async({p
   await page.evaluate(()=>scroller.destroy());await page.locator('#left').click()
   expect(await page.locator('#viewport').evaluate(el=>el.scrollLeft)).toBeGreaterThan(400)
 })
+
+test('choice motion honors reduced motion, cleans only owned animations, and rejects duplicate mounts',async({page})=>{
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  const one=page.locator('#chips').getByRole('radio',{name:'One'}),three=page.locator('#chips').getByRole('radio',{name:'Three'})
+  await page.evaluate(()=>document.getElementById('chips').style.setProperty('--palm-choice-chip-motion-duration','2s'))
+  expect(await page.evaluate(()=>{try{remountChips();return false}catch{return true}})).toBe(true)
+  await three.click()
+  await expect.poll(()=>three.evaluate(el=>el.getAnimations().some(a=>a.id==='palm-ui-choice-chip-pop'))).toBe(true)
+  await one.evaluate(el=>{const a=el.animate([{opacity:1},{opacity:.9}],{duration:5000});a.id='external'})
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await expect.poll(()=>one.evaluate(el=>el.getAnimations().map(a=>a.id))).toEqual(['external'])
+  await page.evaluate(()=>{chips.destroy();window.chips=remountChips()})
+  await expect(one).toHaveAttribute('aria-checked','true')
+  await page.evaluate(()=>chips.destroy())
+})
+test('native choices ignore prevented events and disabled fieldsets, and normalize invalid ratings',async({page})=>{
+  const three=page.locator('#chips').getByRole('radio',{name:'Three'})
+  await page.evaluate(()=>{
+    document.querySelector('#chips button:last-child').addEventListener('click',event=>event.preventDefault(),{capture:true})
+    const root=document.getElementById('chips'),fieldset=document.createElement('fieldset')
+    root.before(fieldset);fieldset.append(root);fieldset.disabled=true
+    root.querySelector('button:last-child').dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}))
+    fieldset.disabled=false
+  })
+  await three.click();await expect(three).toHaveAttribute('aria-checked','false')
+  expect(await page.evaluate(()=>changes)).toEqual([])
+  await page.evaluate(()=>rating.setValue(NaN));await expect(page.locator('#rating')).not.toHaveAttribute('data-rating-tone')
+  expect(await page.evaluate(()=>rating.value)).toBe(null)
+})
+test('category scroller reveals a programmatically selected option',async({page})=>{
+  await page.evaluate(()=>{window.scrollerChoices=makeScrollerChoices();scrollerChoices.setValue(1)})
+  await expect.poll(()=>page.locator('#viewport').evaluate(el=>el.scrollLeft)).toBeGreaterThan(300)
+  await page.evaluate(()=>scrollerChoices.setValue(0))
+  await expect.poll(()=>page.locator('#viewport').evaluate(el=>el.scrollLeft)).toBeLessThan(5)
+  await page.evaluate(()=>{scrollerChoices.destroy();scroller.destroy()})
+})

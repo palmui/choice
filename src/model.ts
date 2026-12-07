@@ -35,13 +35,13 @@ export function ratingOptions(variant: 'compact' | 'nps' = 'compact') {
   return Array.from({length: variant === 'nps' ? 11 : 10}, (_, index) => { const value = index + Number(variant !== 'nps'); return {value, label: String(value)} })
 }
 export function ratingTone(score: number | null): 'low' | 'medium' | 'high' | undefined {
-  if (score === null) return undefined
+  if (score === null || !Number.isInteger(score) || score < 0 || score > 10) return undefined
   if (score <= 4) return 'low'
   if (score <= 6) return 'medium'
   return 'high'
 }
 export function scrollEdges(scrollLeft: number, scrollWidth: number, clientWidth: number, rtl = false) {
-  const max = Math.max(0, scrollWidth - clientWidth)
-  const offset = rtl ? max + scrollLeft : scrollLeft
+  const max = Number.isFinite(scrollWidth - clientWidth) ? Math.max(0, scrollWidth - clientWidth) : 0
+  const offset = Math.max(0, Math.min(max, Number.isFinite(scrollLeft) ? (rtl ? max + scrollLeft : scrollLeft) : 0))
   return { left: offset > 1, right: max - offset > 1 }
 }

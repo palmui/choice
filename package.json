@@ -37,6 +37,11 @@
       "types": "./dist/binding.d.ts",
       "import": "./dist/binding.js",
       "default": "./dist/binding.js"
+    },
+    "./motion": {
+      "types": "./dist/motion.d.ts",
+      "import": "./dist/motion.js",
+      "default": "./dist/motion.js"
     }
   },
   "sideEffects": [

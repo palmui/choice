@@ -1,3 +1,4 @@
+import { createChoiceMotion } from './motion.js'
 import { choiceKey, choiceTabStop, enabledChoices, chooseChip, selectedChoices, ratingTone, scrollEdges, type ChoiceChipsValue, type ChoiceChipValue, type ChoiceChipsMode } from './model.js'
 
 export interface ChoiceButton<T = ChoiceChipValue> {
@@ -14,6 +15,7 @@ export interface SelectionBinding<T> {
 interface SelectionOptions<T> {
   readonly disabled?: boolean
   readonly readonly?: boolean
+  readonly animate?: boolean
   readonly onChange?: (value: T) => void
 }
 interface SelectionModel<T, V> {
@@ -23,16 +25,21 @@ interface SelectionModel<T, V> {
   choose(value: V, item: T): V
   render?(value: V): void
 }
+const mountedGroups = new WeakSet<HTMLElement>()
+const mountedButtons = new WeakSet<HTMLButtonElement>()
+const mountedScrollers = new WeakSet<HTMLElement>()
 function bindSelection<T, V>(root: HTMLElement, buttons: readonly ChoiceButton<T>[], initial: V, options: SelectionOptions<V>, model: SelectionModel<T,V>): SelectionBinding<V> {
+  if(mountedGroups.has(root))throw new Error('Choice group already mounted')
   const items = [...buttons]
   const elements = new Set<HTMLButtonElement>(), values = new Set<T>()
   for (const {button,value} of items) {
-    if (!root.contains(button) || elements.has(button) || values.has(value)) throw new TypeError('Expected distinct choice buttons and values inside root')
+    if (button===root || button.tagName!=='BUTTON' || !root.contains(button) || mountedButtons.has(button) || elements.has(button) || values.has(value)) throw new TypeError('Expected distinct choice buttons and values inside root')
     elements.add(button);values.add(value)
   }
   const originallyDisabled = items.map(({button})=>button.disabled)
   let disabled = options.disabled ?? false, readonly = options.readonly ?? false, destroyed = false
   let value = model.copy(initial)
+  const motion=options.animate?createChoiceMotion<T>(root):undefined
   function render() {
     const selected = model.selected(value)
     root.setAttribute('role',model.single ? 'radiogroup' : 'group')
@@ -42,7 +49,7 @@ function bindSelection<T, V>(root: HTMLElement, buttons: readonly ChoiceButton<T
       button.type='button'
       button.disabled=disabled || originallyDisabled[index]!
     }
-    const records=items.map(({value,button})=>({value,disabled:button.disabled}))
+    const records=items.map(({value,button})=>({value,disabled:button.matches(':disabled')}))
     const stop=choiceTabStop(records,selected,disabled)
     for(const [index,{button,value}] of items.entries()) {
       const active=selected.has(value)
@@ -60,6 +67,7 @@ function bindSelection<T, V>(root: HTMLElement, buttons: readonly ChoiceButton<T
       }
     }
     model.render?.(value)
+    motion?.update(items,selected,!disabled&&!readonly)
   }
   function setValue(next: V) {
     if(destroyed)return
@@ -67,34 +75,36 @@ function bindSelection<T, V>(root: HTMLElement, buttons: readonly ChoiceButton<T
   }
   function select(index: number) {
     const item=items[index]
-    if(destroyed || disabled || readonly || !item || item.button.disabled)return
+    if(destroyed || disabled || readonly || !item || item.button.matches(':disabled'))return
     const next=model.choose(value,item.value)
     if(Object.is(next,value))return
     setValue(next);options.onChange?.(model.copy(value))
   }
   const cleanup: (()=>void)[]=[]
   for(const [index,{button}] of items.entries()) {
-    function click(){select(index)}
+    function click(event:MouseEvent){if(!event.defaultPrevented)select(index)}
     function keyboard(event:KeyboardEvent){
-      if(!model.single || disabled || readonly || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)return
-      const enabled=enabledChoices(items.map(item=>({value:item.value,disabled:item.button.disabled})),disabled)
+      if(!model.single || disabled || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)return
+      const enabled=enabledChoices(items.map(item=>({value:item.value,disabled:item.button.matches(':disabled')})),disabled)
       const rtl=button.ownerDocument.defaultView?.getComputedStyle(button).direction==='rtl'
       const next=choiceKey(enabled,index,event.key,rtl)
       if(next===undefined)return
       event.preventDefault()
+      if(readonly)return
       select(next)
-      if(!destroyed)items[next]?.button.focus()
+      if(!destroyed&&!disabled&&!items[next]?.button.matches(':disabled'))items[next]?.button.focus()
     }
     button.addEventListener('click',click);button.addEventListener('keydown',keyboard)
     cleanup.push(()=>{button.removeEventListener('click',click);button.removeEventListener('keydown',keyboard)})
   }
-  render()
+  mountedGroups.add(root);for(const {button} of items)mountedButtons.add(button)
+  try{render()}catch(error){motion?.destroy();mountedGroups.delete(root);for(const {button} of items)mountedButtons.delete(button);for(const dispose of cleanup)dispose();throw error}
   return {
     get value(){return model.copy(value)},
     setValue,
     setDisabled(next){if(!destroyed){disabled=next;render()}},
     setReadonly(next){if(!destroyed){readonly=next;render()}},
-    destroy(){if(destroyed)return;destroyed=true;for(const dispose of cleanup)dispose()},
+    destroy(){if(destroyed)return;destroyed=true;motion?.destroy();mountedGroups.delete(root);for(const {button} of items)mountedButtons.delete(button);for(const dispose of cleanup)dispose()},
   }
 }
 function copyChips(value:ChoiceChipsValue):ChoiceChipsValue {
@@ -107,7 +117,7 @@ export interface ChoiceChipsOptions extends SelectionOptions<ChoiceChipsValue> {
 /** Bind existing buttons. Values retain their numeric or string identity. */
 export function mountChoiceChips(root:HTMLElement,buttons:readonly ChoiceButton[],options:ChoiceChipsOptions={}):SelectionBinding<ChoiceChipsValue>{
   const mode=options.mode??'multiple'
-  return bindSelection(root,buttons,options.value??null,options,{
+  return bindSelection(root,buttons,options.value??null,{...options,animate:options.animate??true},{
     single:mode==='single',copy:copyChips,selected:value=>selectedChoices(value,mode),choose:(value,item)=>chooseChip(value,{value:item},mode),
   })
 }
@@ -124,8 +134,10 @@ export interface RatingPickerOptions extends SelectionOptions<number|null>{
   readonly value?:number|null
 }
 export function mountRatingPicker(root:HTMLElement,buttons:readonly ChoiceButton<number>[],options:RatingPickerOptions={}):SelectionBinding<number|null>{
-  return bindSelection<number,number|null>(root,buttons,options.value??null,options,{
-    single:true,copy:value=>value,selected:value=>new Set(value===null?[]:[value]),choose:(_,item)=>item,
+  const allowed=new Set(buttons.map(item=>item.value))
+  const normalize=(value:number|null)=>value!==null&&Number.isInteger(value)&&allowed.has(value)&&value>=0&&value<=10?value:null
+  return bindSelection<number,number|null>(root,buttons,options.value??null,{...options,animate:false},{
+    single:true,copy:normalize,selected:value=>new Set(value===null?[]:[value]),choose:(_,item)=>item,
     render(value){const tone=ratingTone(value);if(tone)root.setAttribute('data-rating-tone',tone);else root.removeAttribute('data-rating-tone')},
   })
 }
@@ -134,7 +146,7 @@ export interface CategoryScrollBinding { refresh():void; destroy():void }
 export function mountCategoryScroller(viewport:HTMLElement,track:HTMLElement,left:HTMLButtonElement,right:HTMLButtonElement):CategoryScrollBinding{
   const leftEdge=left.parentElement,rightEdge=right.parentElement
   const view=viewport.ownerDocument.defaultView
-  if(!view||!leftEdge||!rightEdge||leftEdge===rightEdge||!viewport.contains(track)||viewport.contains(left)||viewport.contains(right))throw new TypeError('Invalid category scroller markup')
+  if(!view||mountedScrollers.has(viewport)||!leftEdge||!rightEdge||left===right||leftEdge===rightEdge||leftEdge.contains(rightEdge)||rightEdge.contains(leftEdge)||!viewport.contains(track)||viewport===track||viewport.contains(left)||viewport.contains(right)||left.ownerDocument!==viewport.ownerDocument||right.ownerDocument!==viewport.ownerDocument)throw new TypeError('Invalid category scroller markup')
   let destroyed=false
   const rtl=()=>view.getComputedStyle(viewport).direction==='rtl'
   function refresh(){
@@ -142,6 +154,7 @@ export function mountCategoryScroller(viewport:HTMLElement,track:HTMLElement,lef
     const edges=scrollEdges(viewport.scrollLeft,viewport.scrollWidth,viewport.clientWidth,rtl())
     const active=viewport.ownerDocument.activeElement
     const lostLeft=!edges.left&&active===left, lostRight=!edges.right&&active===right
+    leftEdge!.hidden=!edges.left;rightEdge!.hidden=!edges.right
     if(lostLeft||lostRight){
       const bounds=viewport.getBoundingClientRect()
       const visible=[...track.querySelectorAll<HTMLButtonElement>('[role="radio"]:enabled')].filter(button=>{
@@ -150,25 +163,33 @@ export function mountCategoryScroller(viewport:HTMLElement,track:HTMLElement,lef
       const target=((lostRight!==rtl())?visible.at(-1):visible[0])??viewport
       target.focus({preventScroll:true})
     }
-    leftEdge!.hidden=!edges.left;rightEdge!.hidden=!edges.right
   }
-  function scroll(direction: -1|1){if(destroyed)return;const arrowWidth=Math.max(left.offsetWidth,right.offsetWidth);viewport.scrollBy({left:direction*Math.max(viewport.clientWidth-arrowWidth*2,viewport.clientWidth/2)})}
-  const prev=()=>scroll(-1), next=()=>scroll(1)
-  function reveal(event:FocusEvent){
-    const target=event.target as HTMLElement|null
-    if(!target||target.getAttribute('role')!=='radio'||!track.contains(target))return
+  function scroll(direction: -1|1){if(destroyed||(direction===-1?left:right).matches(':disabled'))return;const arrowWidth=Math.max(left.offsetWidth,right.offsetWidth);viewport.scrollBy({left:direction*Math.max(viewport.clientWidth-arrowWidth*2,viewport.clientWidth/2)})}
+  const prev=(event:MouseEvent)=>{if(!event.defaultPrevented)scroll(-1)}, next=(event:MouseEvent)=>{if(!event.defaultPrevented)scroll(1)}
+  function reveal(target:HTMLElement|null){
+    if(destroyed||!target||target.getAttribute('role')!=='radio'||!track.contains(target))return
     const rect=target.getBoundingClientRect(), bounds=viewport.getBoundingClientRect()
     const start=bounds.left+(!leftEdge!.hidden?left.offsetWidth:0),end=bounds.right-(!rightEdge!.hidden?right.offsetWidth:0)
     const delta=rect.left<start?rect.left-start:Math.max(0,rect.right-end)
     if(delta)viewport.scrollBy({left:delta,behavior:'instant'})
   }
+  const focus=(event:FocusEvent)=>reveal(event.target as HTMLElement|null)
+  let selected:HTMLElement|null=null
+  function revealSelection(){
+    const next=track.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')
+    if(next===selected)return
+    selected=next;reveal(next)
+  }
   if(viewport.tabIndex<0)viewport.tabIndex=-1
   left.type=right.type='button'
-  viewport.addEventListener('scroll',refresh,{passive:true});viewport.addEventListener('focusin',reveal)
+  if(viewport.id){left.setAttribute('aria-controls',viewport.id);right.setAttribute('aria-controls',viewport.id)}
+  viewport.addEventListener('scroll',refresh,{passive:true});viewport.addEventListener('focusin',focus)
   left.addEventListener('click',prev);right.addEventListener('click',next)
-  const observer=typeof ResizeObserver==='undefined'?undefined:new ResizeObserver(refresh)
+  const observer=view.ResizeObserver?new view.ResizeObserver(refresh):undefined
+  const mutation=view.MutationObserver?new view.MutationObserver(revealSelection):undefined
+  mutation?.observe(track,{subtree:true,childList:true,attributes:true,attributeFilter:['aria-checked']})
   observer?.observe(viewport);observer?.observe(track)
   if(!observer)view.addEventListener('resize',refresh)
-  refresh()
-  return {refresh,destroy(){if(destroyed)return;destroyed=true;observer?.disconnect();view.removeEventListener('resize',refresh);viewport.removeEventListener('scroll',refresh);viewport.removeEventListener('focusin',reveal);left.removeEventListener('click',prev);right.removeEventListener('click',next)}}
+  mountedScrollers.add(viewport);refresh();revealSelection()
+  return {refresh,destroy(){if(destroyed)return;destroyed=true;mountedScrollers.delete(viewport);mutation?.disconnect();observer?.disconnect();view.removeEventListener('resize',refresh);viewport.removeEventListener('scroll',refresh);viewport.removeEventListener('focusin',focus);left.removeEventListener('click',prev);right.removeEventListener('click',next)}}
 }
