@@ -1,0 +1,25 @@
+/* Semantic tone selection; consumers may override these component aliases. */
+.palm-ui-tone-picker { display: flex; flex-wrap: wrap; align-items: center; gap: var(--palm-tone-picker-gap); }
+.palm-ui-tone-picker__option { display: inline-grid; place-items: center; box-sizing: border-box; width: var(--palm-tone-picker-target-size); height: var(--palm-tone-picker-target-size); padding: 0; border: 0; border-radius: var(--palm-tone-picker-radius); background: transparent; color: var(--palm-tone-picker-default-foreground); cursor: pointer; }
+.palm-ui-tone-picker__swatch { display: inline-grid; place-items: center; box-sizing: border-box; width: var(--palm-tone-picker-size); height: var(--palm-tone-picker-size); border: 1px solid var(--palm-tone-picker-border); border-radius: var(--palm-tone-picker-radius); }
+.palm-ui-tone-picker__swatch--default { background: var(--palm-tone-picker-default-background); }
+.palm-ui-tone-picker__swatch--white { background: var(--palm-tone-picker-white); border-color: light-dark(var(--palm-color-border-control), var(--palm-tone-picker-border)); }
+.palm-ui-tone-picker__swatch--blue { background: var(--palm-tone-picker-blue); }
+.palm-ui-tone-picker__swatch--accent { background: var(--palm-tone-picker-accent); }
+.palm-ui-tone-picker__swatch--green { background: var(--palm-tone-picker-green); }
+.palm-ui-tone-picker__swatch--yellow { background: var(--palm-tone-picker-yellow); }
+.palm-ui-tone-picker__swatch--red { background: var(--palm-tone-picker-red); }
+.palm-ui-tone-picker__option[aria-checked="true"] .palm-ui-tone-picker__swatch { outline: 2px solid var(--palm-tone-picker-selected-border); outline-offset: 2px; }
+.palm-ui-tone-picker__option:focus-visible { outline: none; }
+.palm-ui-tone-picker__option:focus-visible .palm-ui-tone-picker__swatch { outline: 2px solid var(--palm-tone-picker-focus-border); outline-offset: 2px; }
+.palm-ui-tone-picker__option:disabled { opacity: .4; cursor: not-allowed; }
+.palm-ui-tone-picker[aria-readonly="true"] .palm-ui-tone-picker__option { cursor: default; }
+.palm-ui-tone-picker__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (forced-colors: active) {
+  .palm-ui-tone-picker__option { width: auto; min-width: var(--palm-tone-picker-target-size); }
+  .palm-ui-tone-picker__swatch { width: auto; height: auto; min-height: var(--palm-tone-picker-size); padding: var(--palm-tone-picker-gap); background: Canvas; color: CanvasText; border-color: ButtonText; }
+  .palm-ui-tone-picker__swatch > svg { display: none; }
+  .palm-ui-tone-picker__label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  .palm-ui-tone-picker__option[aria-checked="true"] .palm-ui-tone-picker__swatch { outline-color: Highlight; }
+  .palm-ui-tone-picker__option:focus-visible .palm-ui-tone-picker__swatch { outline-color: Highlight; }
+}

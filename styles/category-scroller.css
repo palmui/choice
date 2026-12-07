@@ -1,0 +1,89 @@
+.palm-ui-category-scroller {
+  --palm-ui-category-scroller-surface: var(--palm-color-bg-canvas);
+  position: relative;
+  container-type: inline-size;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.palm-ui-category-scroller__viewport {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+
+.palm-ui-category-scroller__track {
+  inline-size: max-content;
+  max-inline-size: none;
+}
+
+.palm-ui-category-scroller .palm-ui-choice-chips {
+  --palm-choice-chip-selected-fill: var(--palm-color-text-primary);
+  --palm-choice-chip-selected-hover: var(--palm-color-text-secondary);
+  --palm-choice-chip-selected-foreground: var(--palm-color-bg-canvas);
+  flex-wrap: nowrap;
+}
+
+.palm-ui-category-scroller .palm-ui-choice-chip {
+  flex: none;
+  min-block-size: var(--palm-control-height-sm);
+  max-inline-size: max(0px, calc(100cqi - 2 * var(--palm-control-height-sm)));
+  padding-inline: var(--palm-space-3);
+  border-color: transparent;
+  border-radius: min(var(--palm-radius-control), var(--palm-radius-lg));
+  background: var(--palm-color-bg-surface-raised);
+  white-space: nowrap;
+}
+
+.palm-ui-category-scroller .palm-ui-choice-chip__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.palm-ui-category-scroller .palm-ui-choice-chip:not(:disabled):hover {
+  background-color: var(--palm-color-bg-surface-hover);
+}
+
+.palm-ui-category-scroller .palm-ui-choice-chip:focus-visible {
+  outline-offset: -2px;
+}
+
+.palm-ui-category-scroller__edge {
+  position: absolute;
+  z-index: 2;
+  inset-block: 0;
+  display: flex;
+  align-items: center;
+  background: var(--palm-ui-category-scroller-surface);
+  pointer-events: none;
+}
+
+.palm-ui-category-scroller__edge--left { left: 0; }
+.palm-ui-category-scroller__edge--right { right: 0; }
+
+.palm-ui-category-scroller__edge::after {
+  position: absolute;
+  inset-block: 0;
+  inline-size: var(--palm-space-5);
+  content: '';
+}
+
+.palm-ui-category-scroller__edge--left::after {
+  left: 100%;
+  background: linear-gradient(to right, var(--palm-ui-category-scroller-surface), transparent);
+}
+
+.palm-ui-category-scroller__edge--right::after {
+  right: 100%;
+  background: linear-gradient(to left, var(--palm-ui-category-scroller-surface), transparent);
+}
+
+.palm-ui-category-scroller .palm-ui-category-scroller__arrow {
+  border-radius: var(--palm-radius-full);
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .palm-ui-category-scroller__viewport { scroll-behavior: smooth; }
+}
