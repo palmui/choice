@@ -66,3 +66,11 @@ test('category scroller reveals a programmatically selected option',async({page}
   await expect.poll(()=>page.locator('#viewport').evaluate(el=>el.scrollLeft)).toBeLessThan(5)
   await page.evaluate(()=>{scrollerChoices.destroy();scroller.destroy()})
 })
+
+test('native chip mark follows selection without replacing SVG',async({page})=>{
+  const three=page.locator('#chips').getByRole('radio',{name:'Three'})
+  const selected=three.locator('[data-choice-mark="selected"]'),unselected=three.locator('[data-choice-mark="unselected"]')
+  await expect(selected).toBeHidden();await expect(unselected).toBeVisible()
+  await three.click()
+  await expect(selected).toBeVisible();await expect(unselected).toBeHidden()
+})

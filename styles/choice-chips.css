@@ -77,3 +77,8 @@
   .palm-ui-choice-chips .palm-ui-choice-chip:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
   .palm-ui-choice-chips .palm-ui-choice-chip[data-selected]:focus-visible { border-color: Highlight; }
 }
+
+/* Native markup may supply both glyphs; the selection state chooses which
+   one is drawn without replacing an icon or changing the chip's width. */
+.palm-ui-choice-chip:not([data-selected]) [data-choice-mark="selected"],
+.palm-ui-choice-chip[data-selected] [data-choice-mark="unselected"] { display: none; }
