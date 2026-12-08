@@ -31,7 +31,7 @@
     "./styles.css": "./styles/index.css",
     "./choice-chips.css": "./styles/choice-chips.css",
     "./rating-picker.css": "./styles/rating-picker.css",
-    "./category-scroller.css": "./styles/category-scroller.css",
+    "./category-picker.css": "./styles/category-picker.css",
     "./tone-picker.css": "./styles/tone-picker.css",
     "./binding": {
       "types": "./dist/binding.d.ts",

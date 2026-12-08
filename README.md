@@ -40,16 +40,16 @@ chooseChip(['a'], { value: 'b' }, 'multiple'); // ['a', 'b']
 - `mountChoiceChips(root, [{value, button}], {mode, value, onChange})` for single or multiple chips.
 - `mountRadioChoices(root, buttons, {value})` for generic single selection, including nullable tones (undefined is unselected).
 - `mountRatingPicker(root, buttons, {value})` for numeric ratings with the shared tone thresholds.
-- `mountCategoryScroller(viewport, track, leftButton, rightButton)` for independent scroll edges. Wrap each arrow in an edge element; the scroller exposes `refresh()` and `destroy()`.
+- `mountCategoryPickerScroll(viewport, track, leftButton, rightButton)` for scroll edges only; compose it with `mountChoiceChips` in single-selection mode to create a category picker. Wrap each arrow in an edge element; the scroller exposes `refresh()` and `destroy()`.
 
 Pass existing buttons and accessible group labels, with the corresponding Palm CSS classes. The fixed membership is validated before binding. Programmatic changes are silent; `setValue`, `setDisabled`, `setReadonly` and idempotent `destroy` are available on selection bindings. Remount to change membership. Original button-level disabled states are retained when toggling group disabled state. After destroy, the rendered state stays in the DOM.
 
-ChoiceChips shares `createChoiceMotion` with framework adapters. The binding animates changed selections by default (`animate:false` opts out), honors reduced motion, and cancels only animations it created. Duplicate mounts of the same group/buttons are rejected. The category scroller follows programmatic ARIA selection changes as well as keyboard focus. Invalid rating values normalize to null. Readonly single-choice controls consume navigation keys without changing selection.
+ChoiceChips shares `createChoiceMotion` with framework adapters. The binding animates changed selections by default (`animate:false` opts out), honors reduced motion, and cancels only animations it created. Duplicate mounts of the same group/buttons are rejected. The category picker follows programmatic ARIA selection changes as well as keyboard focus. Invalid rating values normalize to null. Readonly single-choice controls consume navigation keys without changing selection.
 
 For a native soft/outline chip, include a `.palm-ui-choice-chip__mark` SVG with two paths or groups marked `data-choice-mark="selected"` and `data-choice-mark="unselected"`. Shared CSS switches the glyph using the binding's `data-selected` state. Keep the SVG aria-hidden. The consumer retains control of icon markup.
 
 ## Component guides
 
-[choice chips](https://github.com/palmui/palmui.github.io/blob/main/docs/components/choice-chips.md) · [rating picker](https://github.com/palmui/palmui.github.io/blob/main/docs/components/rating-picker.md) · [tone picker](https://github.com/palmui/palmui.github.io/blob/main/docs/components/tone-picker.md) · [category scroller](https://github.com/palmui/palmui.github.io/blob/main/docs/components/category-scroller.md). [Vue adapter](https://github.com/palmui/vue/tree/main/packages/choice). The gallery uses pinned dependencies; its examples are not a complete reference for every source revision.
+[choice chips](https://github.com/palmui/palmui.github.io/blob/main/docs/components/choice-chips.md) · [rating picker](https://github.com/palmui/palmui.github.io/blob/main/docs/components/rating-picker.md) · [tone picker](https://github.com/palmui/palmui.github.io/blob/main/docs/components/tone-picker.md) · [category picker](https://github.com/palmui/palmui.github.io/blob/main/docs/components/category-picker.md). [Vue adapter](https://github.com/palmui/vue/tree/main/packages/choice). The gallery uses pinned dependencies; its examples are not a complete reference for every source revision.
 
 MIT — [license](LICENSE).

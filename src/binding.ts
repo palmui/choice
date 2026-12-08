@@ -144,12 +144,12 @@ export function mountRatingPicker(root:HTMLElement,buttons:readonly ChoiceButton
     render(value){const tone=ratingTone(value);if(tone)root.setAttribute('data-rating-tone',tone);else root.removeAttribute('data-rating-tone')},
   })
 }
-export interface CategoryScrollBinding { refresh():void; destroy():void }
+export interface CategoryPickerScrollBinding { refresh():void; destroy():void }
 /** Bind the scroll chrome independently of selection. Each edge contains its arrow button. */
-export function mountCategoryScroller(viewport:HTMLElement,track:HTMLElement,left:HTMLButtonElement,right:HTMLButtonElement):CategoryScrollBinding{
+export function mountCategoryPickerScroll(viewport:HTMLElement,track:HTMLElement,left:HTMLButtonElement,right:HTMLButtonElement):CategoryPickerScrollBinding{
   const leftEdge=left.parentElement,rightEdge=right.parentElement
   const view=viewport.ownerDocument.defaultView
-  if(!view||mountedScrollers.has(viewport)||!leftEdge||!rightEdge||left===right||leftEdge===rightEdge||leftEdge.contains(rightEdge)||rightEdge.contains(leftEdge)||!viewport.contains(track)||viewport===track||viewport.contains(left)||viewport.contains(right)||left.ownerDocument!==viewport.ownerDocument||right.ownerDocument!==viewport.ownerDocument)throw new TypeError('Invalid category scroller markup')
+  if(!view||mountedScrollers.has(viewport)||!leftEdge||!rightEdge||left===right||leftEdge===rightEdge||leftEdge.contains(rightEdge)||rightEdge.contains(leftEdge)||!viewport.contains(track)||viewport===track||viewport.contains(left)||viewport.contains(right)||left.ownerDocument!==viewport.ownerDocument||right.ownerDocument!==viewport.ownerDocument)throw new TypeError('Invalid category picker scroll markup')
   let destroyed=false
   const rtl=()=>view.getComputedStyle(viewport).direction==='rtl'
   function refresh(){

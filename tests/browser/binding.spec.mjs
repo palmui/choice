@@ -59,7 +59,7 @@ test('native choices ignore prevented events and disabled fieldsets, and normali
   await page.evaluate(()=>rating.setValue(NaN));await expect(page.locator('#rating')).not.toHaveAttribute('data-rating-tone')
   expect(await page.evaluate(()=>rating.value)).toBe(null)
 })
-test('category scroller reveals a programmatically selected option',async({page})=>{
+test('category picker reveals a programmatically selected option',async({page})=>{
   await page.evaluate(()=>{window.scrollerChoices=makeScrollerChoices();scrollerChoices.setValue(1)})
   await expect.poll(()=>page.locator('#viewport').evaluate(el=>el.scrollLeft)).toBeGreaterThan(300)
   await page.evaluate(()=>scrollerChoices.setValue(0))
