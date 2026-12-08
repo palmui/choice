@@ -74,3 +74,30 @@ test('native chip mark follows selection without replacing SVG',async({page})=>{
   await three.click()
   await expect(selected).toBeVisible();await expect(unselected).toBeHidden()
 })
+
+test('keyboard choice does not steal focus or focus a superseded selection',async({page})=>{
+  const one=page.locator('#chips').getByRole('radio',{name:'One'}),three=page.locator('#chips').getByRole('radio',{name:'Three'})
+  await page.evaluate(()=>{
+    chips.destroy();window.chips=remountChips(()=>chips.setValue(1))
+  })
+  await one.focus();await one.press('ArrowRight')
+  await expect(one).toHaveAttribute('aria-checked','true');await expect(one).toBeFocused()
+  await page.evaluate(()=>{
+    chips.destroy();window.chips=remountChips(()=>document.querySelector('#tones button').focus())
+  })
+  await one.focus();await one.press('ArrowRight')
+  await expect(three).toHaveAttribute('aria-checked','true')
+  await expect(page.getByRole('radio',{name:'Default'})).toBeFocused()
+})
+test('invalid custom animation tokens never block chip selection or its change event',async({page})=>{
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  const three=page.locator('#chips').getByRole('radio',{name:'Three'})
+  await page.evaluate(()=>{
+    const root=document.getElementById('chips')
+    root.style.setProperty('--palm-choice-chip-motion-duration','2s')
+    root.style.setProperty('--palm-motion-easing-standard','invalid-easing')
+  })
+  await three.click()
+  await expect(three).toHaveAttribute('aria-checked','true')
+  expect(await page.evaluate(()=>changes)).toEqual([3])
+})

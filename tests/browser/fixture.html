@@ -14,7 +14,7 @@ window.chips=mountChoiceChips(el('chips'),items('chips',[1,2,3]),{mode:'single',
 window.tones=mountRadioChoices(el('tones'),items('tones',[null,'blue']),{value:null})
 window.rating=mountRatingPicker(el('rating'),items('rating',[1,7]))
 window.scroller=mountCategoryScroller(el('viewport'),el('track'),el('left'),el('right'))
-window.remountChips=()=>mountChoiceChips(el('chips'),items('chips',[1,2,3]),{mode:'single',value:1})
+window.remountChips=(onChange)=>mountChoiceChips(el('chips'),items('chips',[1,2,3]),{mode:'single',value:1,onChange})
 window.makeScrollerChoices=()=>mountRadioChoices(el('track'),[...el('track').querySelectorAll('button')].map((button,i)=>({button,value:i})),{value:0})
 document.body.dataset.ready='true'
 </script></html>

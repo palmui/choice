@@ -92,7 +92,10 @@ function bindSelection<T, V>(root: HTMLElement, buttons: readonly ChoiceButton<T
       event.preventDefault()
       if(readonly)return
       select(next)
-      if(!destroyed&&!disabled&&!items[next]?.button.matches(':disabled'))items[next]?.button.focus()
+      const chosen=items[next]
+      // Consumer callbacks may replace the selection or intentionally move focus.
+      if(!destroyed&&!disabled&&!readonly&&chosen&&model.selected(value).has(chosen.value)&&
+         button.ownerDocument.activeElement===button&&!chosen.button.matches(':disabled'))chosen.button.focus()
     }
     button.addEventListener('click',click);button.addEventListener('keydown',keyboard)
     cleanup.push(()=>{button.removeEventListener('click',click);button.removeEventListener('keydown',keyboard)})

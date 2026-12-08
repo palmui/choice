@@ -33,7 +33,9 @@ export function createChoiceMotion<T>(root: HTMLElement): ChoiceMotion<T> {
         const before=previous.get(button)
         if(!before||!Object.is(before.value,state.value)||before.selected===state.selected||button.matches(':disabled')||typeof button.animate!=='function')continue
         stop(button)
-        const animation=button.animate([{scale:'1',easing},{scale:'1.12',offset:.35,easing},{scale:'1'}],{duration})
+        let animation:Animation
+        try{animation=button.animate([{scale:'1',easing},{scale:'1.12',offset:.35,easing},{scale:'1'}],{duration})}
+        catch{continue} // Invalid consumer motion tokens must not prevent selection.
         animation.id='palm-ui-choice-chip-pop'
         animations.set(button,animation)
         const release=()=>{if(animations.get(button)===animation)animations.delete(button)}
