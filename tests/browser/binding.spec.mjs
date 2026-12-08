@@ -101,3 +101,31 @@ test('invalid custom animation tokens never block chip selection or its change e
   await expect(three).toHaveAttribute('aria-checked','true')
   expect(await page.evaluate(()=>changes)).toEqual([3])
 })
+
+for (const mode of ['open','closed']) {
+ test('choice keyboard navigation and category edge focus work in '+mode+' nested roots',async({page})=>{
+  const result=await page.evaluate(async mode=>{
+   const {mountRadioChoices,mountCategoryPickerScroll}=await import('/dist/index.js');
+   const outer=document.createElement('div');document.body.prepend(outer);
+   const inner=document.createElement('div');outer.attachShadow({mode:'closed'}).append(inner);
+   const tree=inner.attachShadow({mode}),root=document.createElement('div'),one=document.createElement('button'),two=document.createElement('button'),outside=document.createElement('button');
+   one.textContent='One';two.textContent='Two';root.append(one,two);tree.append(root,outside);
+   let steal=false;
+   const binding=mountRadioChoices(root,[{value:1,button:one},{value:2,button:two}],{value:1,onChange(){if(steal)outside.focus()}});
+   const key=button=>button.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,composed:true,cancelable:true}));
+   const chrome=document.createElement('div'),viewport=document.createElement('div'),track=document.createElement('div'),leftEdge=document.createElement('div'),rightEdge=document.createElement('div'),left=document.createElement('button'),right=document.createElement('button'),first=document.createElement('button'),last=document.createElement('button');
+   viewport.style.cssText='width:200px;overflow:auto';track.style.cssText='width:600px;display:flex;justify-content:space-between';
+   first.setAttribute('role','radio');last.setAttribute('role','radio');first.textContent='First';last.textContent='Last';
+   leftEdge.append(left);rightEdge.append(right);track.append(first,last);viewport.append(track);chrome.append(leftEdge,viewport,rightEdge);tree.append(chrome);
+   const scroller=mountCategoryPickerScroll(viewport,track,left,right);
+   try{
+    one.focus();key(one);const moved=binding.value===2&&tree.activeElement===two;
+    steal=true;key(two);const respected=binding.value===1&&tree.activeElement===outside;
+    right.focus();viewport.scrollLeft=viewport.scrollWidth;scroller.refresh();
+    const edge=rightEdge.hidden&&tree.activeElement===last;
+    return {moved,respected,edge};
+   }finally{scroller.destroy();binding.destroy();outer.remove();}
+  },mode);
+  expect(result).toEqual({moved:true,respected:true,edge:true});
+ });
+}

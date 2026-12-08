@@ -95,7 +95,7 @@ function bindSelection<T, V>(root: HTMLElement, buttons: readonly ChoiceButton<T
       const chosen=items[next]
       // Consumer callbacks may replace the selection or intentionally move focus.
       if(!destroyed&&!disabled&&!readonly&&chosen&&model.selected(value).has(chosen.value)&&
-         button.ownerDocument.activeElement===button&&!chosen.button.matches(':disabled'))chosen.button.focus()
+         (button.getRootNode() as Document|ShadowRoot).activeElement===button&&!chosen.button.matches(':disabled'))chosen.button.focus()
     }
     button.addEventListener('click',click);button.addEventListener('keydown',keyboard)
     cleanup.push(()=>{button.removeEventListener('click',click);button.removeEventListener('keydown',keyboard)})
@@ -155,7 +155,7 @@ export function mountCategoryPickerScroll(viewport:HTMLElement,track:HTMLElement
   function refresh(){
     if(destroyed)return
     const edges=scrollEdges(viewport.scrollLeft,viewport.scrollWidth,viewport.clientWidth,rtl())
-    const active=viewport.ownerDocument.activeElement
+    const active=(viewport.getRootNode() as Document|ShadowRoot).activeElement
     const lostLeft=!edges.left&&active===left, lostRight=!edges.right&&active===right
     leftEdge!.hidden=!edges.left;rightEdge!.hidden=!edges.right
     if(lostLeft||lostRight){
