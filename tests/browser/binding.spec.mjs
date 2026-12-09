@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test'
+import {test,expect} from './coverage-fixture.mjs'
 test.beforeEach(async({page})=>{await page.goto('/tests/browser/fixture.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true')})
 test('single choice supports numeric identity, wrapping, RTL, readonly, disabled and cleanup',async({page})=>{
   const root=page.locator('#chips'),one=root.getByRole('radio',{name:'One'}),three=root.getByRole('radio',{name:'Three'})
