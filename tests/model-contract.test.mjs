@@ -77,3 +77,40 @@ test('scroll edges tolerate one CSS pixel, clamp overscroll and handle nonfinite
   }
   assert.deepEqual(scrollEdges(20, 50, 100), { left: false, right: false })
 })
+
+test('single choice preserves empty and scalar states and respects both disabling conditions', () => {
+  for (const empty of [null, Object.freeze([])]) {
+    assert.deepEqual([...selectedChoices(empty, 'single')], [])
+    assert.deepEqual([...selectedChoices(empty, 'multiple')], [])
+  }
+  for (const scalar of [0, '', 1, '1', 'long label']) {
+    assert.deepEqual([...selectedChoices(scalar, 'single')], [scalar])
+    assert.equal(chooseChip(scalar, { value: 'next', disabled: true }, 'single'), scalar)
+    assert.equal(chooseChip(scalar, { value: 'next' }, 'single', true), scalar)
+    assert.equal(chooseChip(scalar, { value: 'next', disabled: false }, 'single'), 'next')
+  }
+  assert.equal(chooseChip(null, { value: 1, disabled: true }, 'single'), null)
+  const options = Object.freeze([{ value: 'enabled', disabled: false }, { value: 'disabled', disabled: true }, { value: 'implicit' }])
+  assert.deepEqual(enabledChoices(options), [0, 2])
+  assert.equal(choiceTabStop(options, new Set()), 0)
+  assert.equal(choiceTabStop(options, new Set(['enabled'])), 0)
+})
+
+test('multiple choice adds a distinct typed key even when its string representation matches', () => {
+  for (const [initial, other] of [[1, '1'], ['1', 1], [0, '0'], ['0', 0]]) {
+    const added = chooseChip(initial, { value: other }, 'multiple')
+    assert.deepEqual(added, [initial, other])
+    assert.deepEqual(chooseChip(Object.freeze(added), { value: initial }, 'multiple'), [other])
+  }
+})
+
+test('fractional scroll extent is retained at the one-pixel edge threshold', () => {
+  for (const extent of [0.75, 1, 1.25, 1.5]) {
+    const width = 100 + extent
+    const visible = extent > 1
+    assert.deepEqual(scrollEdges(0, width, 100), { left: false, right: visible })
+    assert.deepEqual(scrollEdges(extent, width, 100), { left: visible, right: false })
+    assert.deepEqual(scrollEdges(-extent, width, 100, true), { left: false, right: visible })
+    assert.deepEqual(scrollEdges(0, width, 100, true), { left: visible, right: false })
+  }
+})
