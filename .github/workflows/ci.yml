@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -31,7 +31,34 @@ jobs:
       - run: npm install --ignore-scripts --no-save "$RUNNER_TEMP/palmui-tokens-0.1.0.tgz" "$RUNNER_TEMP/palmui-styles-0.1.0.tgz"
       - name: Run unit tests and report compiled module coverage
         run: npm run test:coverage
-      - run: npx playwright install --with-deps chromium
+      - name: Configure reliable Ubuntu package sources
+        shell: bash
+        run: |
+          # The runner's regional HTTP mirror repeatedly timed out in both
+          # 24.04 and 26.04. Use Ubuntu's signed HTTPS archives directly.
+          source /etc/os-release
+          test "$VERSION_CODENAME" = noble
+          test "$(dpkg --print-architecture)" = amd64
+          sudo test -f /etc/apt/sources.list.d/ubuntu.sources
+          sudo python3 - <<'PY'
+          from pathlib import Path
+          path = Path('/etc/apt/sources.list.d/ubuntu.sources')
+          text = path.read_text()
+          blocks = text.strip().split('\n\n')
+          for index, block in enumerate(blocks):
+              lines = block.splitlines()
+              suites = next((line.split(':', 1)[1].split() for line in lines if line.startswith('Suites:')), [])
+              if not suites:
+                  continue
+              uri = 'https://security.ubuntu.com/ubuntu/' if all(s.endswith('-security') for s in suites) else 'https://archive.ubuntu.com/ubuntu/'
+              blocks[index] = '\n'.join('URIs: ' + uri if line.startswith('URIs:') else line for line in lines)
+          path.write_text('\n\n'.join(blocks) + '\n')
+          PY
+          printf '%s\n' 'Acquire::http::Timeout "15";' 'Acquire::https::Timeout "15";' 'Acquire::Retries "2";' | sudo tee /etc/apt/apt.conf.d/99-palmui-ci >/dev/null
+          grep -E '^(URIs|Suites|Signed-By):' /etc/apt/sources.list.d/ubuntu.sources
+      - name: Install browser and OS dependencies
+        timeout-minutes: 12
+        run: npx playwright install --with-deps chromium
       - run: npm run test:browser
       - name: Measure browser execution coverage
         run: npm run test:browser:coverage
