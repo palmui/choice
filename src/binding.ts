@@ -155,7 +155,8 @@ export function mountCategoryPickerScroll(viewport:HTMLElement,track:HTMLElement
   function refresh(){
     if(destroyed)return
     const edges=scrollEdges(viewport.scrollLeft,viewport.scrollWidth,viewport.clientWidth,rtl())
-    const active=(viewport.getRootNode() as Document|ShadowRoot).activeElement
+    const tree=viewport.getRootNode() as Document|ShadowRoot
+    const active=tree.activeElement
     const lostLeft=!edges.left&&active===left, lostRight=!edges.right&&active===right
     leftEdge!.hidden=!edges.left;rightEdge!.hidden=!edges.right
     if(lostLeft||lostRight){
@@ -163,8 +164,19 @@ export function mountCategoryPickerScroll(viewport:HTMLElement,track:HTMLElement
       const visible=[...track.querySelectorAll<HTMLButtonElement>('[role="radio"]:enabled')].filter(button=>{
         const rect=button.getBoundingClientRect();return rect.left>=bounds.left-1&&rect.right<=bounds.right+1
       })
-      const target=((lostRight!==rtl())?visible.at(-1):visible[0])??viewport
-      target.focus({preventScroll:true})
+      if(lostRight!==rtl())visible.reverse()
+      // A geometrically visible radio may still be unfocusable (e.g. inert
+      // or visibility:hidden). Try candidates in edge order. Once focus is
+      // accepted, respect any reentrant application focus change.
+      for(const target of visible){
+        const before=tree.activeElement
+        let focused=false
+        const accepted=()=>{focused=true}
+        target.addEventListener('focus',accepted,{capture:true,once:true})
+        try{target.focus({preventScroll:true})}finally{target.removeEventListener('focus',accepted,true)}
+        if(destroyed||focused||tree.activeElement!==before||tree.activeElement===target)return
+      }
+      viewport.focus({preventScroll:true})
     }
   }
   function scroll(direction: -1|1){if(destroyed||(direction===-1?left:right).matches(':disabled'))return;const arrowWidth=Math.max(left.offsetWidth,right.offsetWidth);viewport.scrollBy({left:direction*Math.max(viewport.clientWidth-arrowWidth*2,viewport.clientWidth/2)})}
