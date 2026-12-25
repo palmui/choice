@@ -37,48 +37,70 @@ function bindSelection<T, V>(root: HTMLElement, buttons: readonly ChoiceButton<T
     elements.add(button);values.add(value)
   }
   const originallyDisabled = items.map(({button})=>button.disabled)
-  let disabled = options.disabled ?? false, readonly = options.readonly ?? false, destroyed = false
+  let disabled = options.disabled ?? false, readonly = options.readonly ?? false, destroyed = false, revision = 0
   let value = model.copy(initial)
   const motion=options.animate?createChoiceMotion<T>(root):undefined
-  function render() {
+  function render(ticket:number) {
+    // Native attribute writes can synchronously invoke application reactions.
+    // The latest transaction (or replacement owner) must keep its DOM state.
+    const current=()=>!destroyed&&revision===ticket
+    if(!current())return
     const selected = model.selected(value)
     root.setAttribute('role',model.single ? 'radiogroup' : 'group')
+    if(!current())return
     if (disabled) root.setAttribute('aria-disabled','true'); else root.removeAttribute('aria-disabled')
+    if(!current())return
     if (model.single && readonly) root.setAttribute('aria-readonly','true'); else root.removeAttribute('aria-readonly')
+    if(!current())return
     for (const [index,{button}] of items.entries()) {
       button.type='button'
+      if(!current())return
       button.disabled=disabled || originallyDisabled[index]!
+      if(!current())return
     }
     const records=items.map(({value,button})=>({value,disabled:button.matches(':disabled')}))
     const stop=choiceTabStop(records,selected,disabled)
     for(const [index,{button,value}] of items.entries()) {
       const active=selected.has(value)
       button.toggleAttribute('data-selected',active)
+      if(!current())return
       if(model.single) {
         button.setAttribute('role','radio')
+        if(!current())return
         button.setAttribute('aria-checked',String(active))
+        if(!current())return
         button.removeAttribute('aria-pressed')
+        if(!current())return
         button.tabIndex=index===stop?0:-1
+        if(!current())return
       } else {
         button.removeAttribute('role')
+        if(!current())return
         button.removeAttribute('aria-checked')
+        if(!current())return
         button.setAttribute('aria-pressed',String(active))
+        if(!current())return
         button.removeAttribute('tabindex')
+        if(!current())return
       }
     }
     model.render?.(value)
-    motion?.update(items,selected,!disabled&&!readonly)
+    if(current())motion?.update(items,selected,!disabled&&!readonly)
   }
-  function setValue(next: V) {
+  function applyValue(next: V) {
     if(destroyed)return
-    value=model.copy(next);render()
+    value=model.copy(next)
+    const ticket=++revision
+    render(ticket)
+    return ticket
   }
   function select(index: number) {
     const item=items[index]
     if(destroyed || disabled || readonly || !item || item.button.matches(':disabled'))return
     const next=model.choose(value,item.value)
     if(Object.is(next,value))return
-    setValue(next);options.onChange?.(model.copy(value))
+    const ticket=applyValue(next)
+    if(!destroyed&&ticket===revision)options.onChange?.(model.copy(value))
   }
   const cleanup: (()=>void)[]=[]
   for(const [index,{button}] of items.entries()) {
@@ -101,12 +123,12 @@ function bindSelection<T, V>(root: HTMLElement, buttons: readonly ChoiceButton<T
     cleanup.push(()=>{button.removeEventListener('click',click);button.removeEventListener('keydown',keyboard)})
   }
   mountedGroups.add(root);for(const {button} of items)mountedButtons.add(button)
-  try{render()}catch(error){motion?.destroy();mountedGroups.delete(root);for(const {button} of items)mountedButtons.delete(button);for(const dispose of cleanup)dispose();throw error}
+  try{render(revision)}catch(error){motion?.destroy();mountedGroups.delete(root);for(const {button} of items)mountedButtons.delete(button);for(const dispose of cleanup)dispose();throw error}
   return {
     get value(){return model.copy(value)},
-    setValue,
-    setDisabled(next){if(!destroyed){disabled=next;render()}},
-    setReadonly(next){if(!destroyed){readonly=next;render()}},
+    setValue(next){applyValue(next)},
+    setDisabled(next){if(!destroyed){disabled=next;render(++revision)}},
+    setReadonly(next){if(!destroyed){readonly=next;render(++revision)}},
     destroy(){if(destroyed)return;destroyed=true;motion?.destroy();mountedGroups.delete(root);for(const {button} of items)mountedButtons.delete(button);for(const dispose of cleanup)dispose()},
   }
 }
