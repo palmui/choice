@@ -87,7 +87,14 @@
 .palm-ui-rating-picker[data-scale="nps"] { inline-size: min(100%, 25rem); }
 
 .palm-ui-rating-picker[data-scale="nps"] .palm-ui-rating-picker__options {
-  grid-template-columns: repeat(11, minmax(0, 1fr));
+  /* Size the minimum column for the widest numeric label, including the
+     selected bold weight. Keep one row when it fits; wrap rather than clip
+     scores when the user increases text size or narrows the container. */
+  font-family: var(--palm-font-family-sans);
+  font-size: var(--palm-font-size-sm);
+  font-weight: var(--palm-font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(2ch + 1px)), 1fr));
   gap: var(--palm-space-1);
   padding: 0;
   background: transparent;
