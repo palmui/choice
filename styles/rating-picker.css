@@ -54,6 +54,21 @@
 .palm-ui-rating-picker__options > .palm-ui-choice-chip[data-selected] { font-weight: var(--palm-font-weight-bold); }
 .palm-ui-rating-picker__options > .palm-ui-choice-chip:focus-visible { outline-offset: -2px; }
 
+@media (forced-colors: active) {
+  .palm-ui-rating-picker__options > .palm-ui-choice-chip:focus-visible { outline-style: dashed; }
+  .palm-ui-rating-picker__options > .palm-ui-choice-chip[data-selected]:focus-visible { outline-style: solid; }
+  /* Keep the selected inset outline; add a separate keyboard-focus ring. */
+  .palm-ui-rating-picker__options > .palm-ui-choice-chip[data-selected]:focus-visible::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    outline: 2px dashed Highlight;
+    outline-offset: 1px;
+    pointer-events: none;
+    content: '';
+  }
+}
+
 .palm-ui-rating-picker__options .palm-ui-choice-chip__label {
   white-space: nowrap;
   overflow-wrap: normal;
