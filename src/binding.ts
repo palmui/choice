@@ -204,6 +204,9 @@ export function mountCategoryPickerScroll(viewport:HTMLElement,track:HTMLElement
   const leftEdge=left.parentElement,rightEdge=right.parentElement
   const view=viewport.ownerDocument.defaultView
   if(!view||mountedScrollers.has(viewport)||!leftEdge||!rightEdge||left===right||leftEdge===rightEdge||leftEdge.contains(rightEdge)||rightEdge.contains(leftEdge)||!viewport.contains(track)||viewport===track||viewport.contains(left)||viewport.contains(right)||left.ownerDocument!==viewport.ownerDocument||right.ownerDocument!==viewport.ownerDocument)throw new TypeError('Invalid category picker scroll markup')
+  // String ID references and activeElement are scoped to a DOM tree.
+  const root=viewport.getRootNode()
+  if(left.getRootNode()!==root||right.getRootNode()!==root)throw new TypeError('Category picker scroll elements must share a DOM root')
   let destroyed=false
   const rtl=()=>view.getComputedStyle(viewport).direction==='rtl'
   function refresh(){
