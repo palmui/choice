@@ -49,6 +49,28 @@
   outline-offset: -2px;
 }
 
+.palm-ui-category-picker .palm-ui-choice-chip[data-selected]:focus-visible {
+  outline-color: var(--palm-choice-chip-selected-foreground);
+}
+
+@media (forced-colors: active) {
+  /* Selection and keyboard focus must remain distinguishable inside the
+     clipping viewport. Keep selection's solid outline and add an inner ring. */
+  .palm-ui-category-picker .palm-ui-choice-chip[data-selected]:focus-visible {
+    outline-color: Highlight;
+  }
+  .palm-ui-category-picker .palm-ui-choice-chip[data-selected]:focus-visible::after {
+    position: absolute;
+    inset: 4px;
+    border: 2px dashed Canvas;
+    outline: 1px solid CanvasText;
+    forced-color-adjust: none;
+    border-radius: inherit;
+    pointer-events: none;
+    content: '';
+  }
+}
+
 .palm-ui-category-picker__edge {
   position: absolute;
   z-index: 2;
