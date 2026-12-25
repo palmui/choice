@@ -21,5 +21,8 @@
   .palm-ui-tone-picker__swatch > svg { display: none; }
   .palm-ui-tone-picker__label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
   .palm-ui-tone-picker__option[aria-checked="true"] .palm-ui-tone-picker__swatch { outline-color: Highlight; }
-  .palm-ui-tone-picker__option:focus-visible .palm-ui-tone-picker__swatch { outline-color: Highlight; }
+  /* The swatch keeps its selection outline; keyboard focus belongs to the button. */
+  .palm-ui-tone-picker__option:focus-visible { outline: 2px dashed Highlight; outline-offset: -2px; }
+  .palm-ui-tone-picker__option:focus-visible .palm-ui-tone-picker__swatch { outline: none; }
+  .palm-ui-tone-picker__option[aria-checked="true"]:focus-visible .palm-ui-tone-picker__swatch { outline: 2px solid Highlight; outline-offset: 2px; }
 }

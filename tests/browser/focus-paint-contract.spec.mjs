@@ -92,7 +92,7 @@ for (const kind of ['compact', 'nps', 'tone']) for (const forced of ['active', '
 }
 for (const selected of [true, false]) cases.push({ kind: 'compact', forced: 'active', selected, narrow: true })
 
-for (const config of cases.filter(row => row.kind !== 'tone')) {
+for (const config of cases) {
   const { kind, forced, selected, narrow } = config
   test(`focus paint ${kind} ${forced} ${selected ? 'selected' : 'unselected'} ${narrow ? 'narrow' : 'standard'}`, async ({ page }) => {
     await verifyPaint(page, config)
