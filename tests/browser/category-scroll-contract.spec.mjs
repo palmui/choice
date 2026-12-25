@@ -1,7 +1,7 @@
 import { test } from './coverage-fixture.mjs'
 
-async function runScrollCase(name) {
-  const { mountCategoryPickerScroll } = await import('/dist/index.js')
+async function runScrollCase({ name, direction, scale, trigger }) {
+  const { mountCategoryPickerScroll, mountChoiceChips } = await import('/dist/index.js')
   const sandbox = document.createElement('section')
   document.body.append(sandbox)
   const bindings = []
@@ -163,6 +163,44 @@ async function runScrollCase(name) {
         await until(() => f.leftEdge.hidden && f.rightEdge.hidden, 'track resize did not remove edges')
         break
       }
+      case 'scaled reveal': {
+        const f = fixture(direction), v = f.viewport
+        f.root.style.transformOrigin = 'left top'
+        f.root.style.transform = 'scale(' + scale + ')'
+        const changes = []
+        const selection = own(mountChoiceChips(f.track, f.buttons.map((button, value) => ({ button, value })),
+          { mode: 'single', value: 0, animate: false, onChange: value => changes.push(value) }))
+        f.mount()
+        const before = document.createElement('button'); sandbox.prepend(before)
+        before.focus()
+        const target = f.buttons[4]
+        near(v.scrollLeft, 0, 'initial scroll')
+        eq(selection.value, 0, 'initial selection')
+        eq(document.activeElement, before, 'initial outside focus')
+        if (trigger === 'selection') selection.setValue(4)
+        else target.focus({ preventScroll: true })
+        await frames(); await frames()
+        const bounds = v.getBoundingClientRect(), rect = target.getBoundingClientRect()
+        near(bounds.width, 200 * scale, 'rendered viewport width')
+        near(rect.width, 80 * scale, 'rendered choice width')
+        eq(v.clientWidth, 200, 'layout viewport width')
+        eq(v.scrollWidth, 640, 'layout scroll width')
+        f.edges(true, true)
+        const start = f.left.getBoundingClientRect().right
+        const end = f.right.getBoundingClientRect().left
+        if (rect.left < bounds.left - 1 || rect.right > bounds.right + 1 ||
+            rect.left < start - 1 || rect.right > end + 1) {
+          throw new Error('choice clipped: ' + JSON.stringify({
+            scrollLeft: v.scrollLeft, left: rect.left, right: rect.right, start, end,
+            viewportLeft: bounds.left, viewportRight: bounds.right,
+          }))
+        }
+        eq(selection.value, trigger === 'selection' ? 4 : 0, 'authoritative selection')
+        eq(target.getAttribute('aria-checked'), String(trigger === 'selection'), 'target checked state')
+        eq(changes.length, 0, 'silent setter or focus only')
+        eq(document.activeElement, trigger === 'selection' ? before : target, 'focus preserved')
+        break
+      }
       case 'destroy releases native observers and preserves a new owner': {
         const f = fixture(), v = f.viewport
         const resize = window.ResizeObserver, mutation = window.MutationObserver
@@ -216,6 +254,13 @@ for (const name of [
 ]) {
   test(name, async ({ page }) => {
     await page.goto('/tests/browser/fixture.html')
-    await page.evaluate(runScrollCase, name)
+    await page.evaluate(runScrollCase, { name })
+  })
+}
+
+for (const direction of ['ltr', 'rtl']) for (const scale of [0.5, 1, 1.5]) for (const trigger of ['selection', 'focus']) {
+  test(`reveal ${direction} scale ${scale} via ${trigger}`, async ({ page }) => {
+    await page.goto('/tests/browser/fixture.html')
+    await page.evaluate(runScrollCase, { name: 'scaled reveal', direction, scale, trigger })
   })
 }

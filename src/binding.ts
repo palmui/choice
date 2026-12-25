@@ -224,9 +224,15 @@ export function mountCategoryPickerScroll(viewport:HTMLElement,track:HTMLElement
   function reveal(target:HTMLElement|null){
     if(destroyed||!target||target.getAttribute('role')!=='radio'||!track.contains(target))return
     const rect=target.getBoundingClientRect(), bounds=viewport.getBoundingClientRect()
-    const start=bounds.left+(!leftEdge!.hidden?left.offsetWidth:0),end=bounds.right-(!rightEdge!.hidden?right.offsetWidth:0)
+    // Rectangles are in rendered coordinates; scrollBy uses layout pixels.
+    // Keep both arrow insets and the reveal delta in the same coordinate
+    // space for an axis-aligned scaled scroller.
+    const scale=viewport.offsetWidth?bounds.width/viewport.offsetWidth:0
+    if(!Number.isFinite(scale)||scale<=0)return
+    const start=bounds.left+(!leftEdge!.hidden?left.getBoundingClientRect().width:0)
+    const end=bounds.right-(!rightEdge!.hidden?right.getBoundingClientRect().width:0)
     const delta=rect.left<start?rect.left-start:Math.max(0,rect.right-end)
-    if(delta)viewport.scrollBy({left:delta,behavior:'instant'})
+    if(delta)viewport.scrollBy({left:delta/scale,behavior:'instant'})
   }
   const focus=(event:FocusEvent)=>reveal(event.target as HTMLElement|null)
   let selected:HTMLElement|null=null
