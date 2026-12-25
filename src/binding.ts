@@ -166,6 +166,19 @@ export function mountRatingPicker(root:HTMLElement,buttons:readonly ChoiceButton
     render(value){const tone=ratingTone(value);if(tone)root.setAttribute('data-rating-tone',tone);else root.removeAttribute('data-rating-tone')},
   })
 }
+/** A disappearing edge may recover focus only while no new owner has accepted it. */
+function canRecoverEdgeFocus(viewport:HTMLElement,previous:Element|null):boolean {
+  if(!viewport.isConnected)return false
+  const document=viewport.ownerDocument
+  let tree=viewport.getRootNode() as Document|ShadowRoot
+  if(previous&&tree.activeElement===previous)return true
+  for(;;){
+    const active=tree.activeElement
+    if(active&&active!==document.body&&active!==document.documentElement)return false
+    if(!('host' in tree))return true
+    tree=tree.host.getRootNode() as Document|ShadowRoot
+  }
+}
 export interface CategoryPickerScrollBinding { refresh():void; destroy():void }
 /** Bind the scroll chrome independently of selection. Each edge contains its arrow button. */
 export function mountCategoryPickerScroll(viewport:HTMLElement,track:HTMLElement,left:HTMLButtonElement,right:HTMLButtonElement):CategoryPickerScrollBinding{
@@ -180,8 +193,13 @@ export function mountCategoryPickerScroll(viewport:HTMLElement,track:HTMLElement
     const tree=viewport.getRootNode() as Document|ShadowRoot
     const active=tree.activeElement
     const lostLeft=!edges.left&&active===left, lostRight=!edges.right&&active===right
-    leftEdge!.hidden=!edges.left;rightEdge!.hidden=!edges.right
-    if(lostLeft||lostRight){
+    // A native hidden-attribute reaction may retire this owner or move
+    // focus before the second edge is written.
+    leftEdge!.hidden=!edges.left
+    if(destroyed)return
+    rightEdge!.hidden=!edges.right
+    if(destroyed)return
+    if((lostLeft||lostRight)&&canRecoverEdgeFocus(viewport,active)){
       const bounds=viewport.getBoundingClientRect()
       const visible=[...track.querySelectorAll<HTMLButtonElement>('[role="radio"]:enabled')].filter(button=>{
         const rect=button.getBoundingClientRect();return rect.left>=bounds.left-1&&rect.right<=bounds.right+1
