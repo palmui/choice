@@ -27,6 +27,15 @@ async function runMotionCase({ name, token, expected }) {
         const first = owned(a)[0], second = owned(b)[0]
         eq(first.effect.getTiming().duration, 60000, 'millisecond duration')
         eq(second.effect.getTiming().duration, 60000, 'millisecond duration on second button')
+        for (const animation of [first, second]) {
+          const keyframes = animation.effect.getKeyframes()
+          eq(keyframes[0].computedOffset, 0, 'motion starts at initial offset')
+          eq(Number(keyframes[0].scale), 1, 'motion starts at rest')
+          eq(keyframes.at(-1).computedOffset, 1, 'motion ends at final offset')
+          eq(Number(keyframes.at(-1).scale), 1, 'motion returns to rest')
+          eq(keyframes.some(frame => frame.computedOffset > 0 && frame.computedOffset < 1 &&
+            Number(frame.scale) > 1), true, 'selection pop has an intermediate scale above rest')
+        }
         update(['1']); eq(owned(a)[0], first, 'unchanged selection retains first animation'); eq(owned(b)[0], second, 'unchanged selection retains second animation')
         duration('60s'); update(['c']); count(1, 1, 1)
         eq(owned(a)[0], first, 'unchanged first button is not restarted')
