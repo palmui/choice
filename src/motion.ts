@@ -26,7 +26,9 @@ export function createChoiceMotion<T>(root: HTMLElement): ChoiceMotion<T> {
       if(!enabled||preference?.matches||!view){stopAll();previous=next;return}
       const css=view.getComputedStyle(root)
       const time=css.getPropertyValue('--palm-choice-chip-motion-duration').trim()
-      const duration=Number.parseFloat(time)*(time.endsWith('ms')?1:1000)
+      // Validate the entire CSS <time> token before converting its unit.
+      const match=/^([+-]?(?:\d*\.\d+|\d+)(?:[eE][+-]?\d+)?)(ms|s)$/i.exec(time)
+      const duration=match?Number(match[1])*(match[2]?.toLowerCase()==='ms'?1:1000):NaN
       const easing=css.getPropertyValue('--palm-motion-easing-standard').trim()||'ease-out'
       if(!Number.isFinite(duration)||duration<=0){stopAll();previous=next;return}
       for(const [button,state] of next){

@@ -1,6 +1,6 @@
 import { test } from './coverage-fixture.mjs'
 
-async function runMotionCase(name) {
+async function runMotionCase({ name, token, expected }) {
   const { createChoiceMotion } = await import('/dist/index.js')
   const root = document.createElement('section')
   document.body.append(root)
@@ -84,6 +84,20 @@ async function runMotionCase(name) {
         update([1, 'c']); count(1, 1, 0)
         break
       }
+      case 'duration token': {
+        update([]); update([1]); count(1, 0, 0)
+        duration(token)
+        update([1, '1'])
+        if (expected === null) {
+          count(0, 0, 0)
+          duration('60s'); update([1, '1']); count(0, 0, 0)
+          update(['1']); count(1, 0, 0)
+        } else {
+          count(1, 1, 0)
+          eq(owned(b)[0].effect.getTiming().duration, expected, 'parsed duration')
+        }
+        break
+      }
       case 'retired animation events cannot lose ownership of a replacement': {
         update([]); update([1]); count(1, 0, 0)
         const retired = owned(a)[0]
@@ -113,6 +127,23 @@ for (const name of [
   test(name, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await page.goto('/tests/browser/fixture.html')
-    await page.evaluate(runMotionCase, name)
+    await page.evaluate(runMotionCase, { name })
+  })
+}
+
+for (const [label, token, expected] of [
+  ['unknown unit', '0.12bad', null], ['unitless', '120', null],
+  ['trailing text', '120ms-extra', null], ['separated unit', '120 ms', null],
+  ['trailing decimal point', '1.s', null], ['overflow', '1e309ms', null],
+  ['expression', 'calc(60ms + 60ms)', null], ['milliseconds', '120ms', 120],
+  ['seconds', '0.12s', 120], ['leading decimal point', '.12s', 120],
+  ['explicit positive sign', '+120ms', 120], ['exponent', '1.2e2ms', 120],
+  ['uppercase milliseconds', '120MS', 120], ['uppercase seconds', '0.12S', 120],
+  ['surrounding whitespace', ' 120ms ', 120],
+]) {
+  test(`duration token ${label}: ${JSON.stringify(token)}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto('/tests/browser/fixture.html')
+    await page.evaluate(runMotionCase, { name: 'duration token', token, expected })
   })
 }
