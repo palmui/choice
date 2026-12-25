@@ -7,17 +7,24 @@ import { collectFiles, summarizeBrowserCoverage } from './browser-coverage.mjs';
 const require = createRequire(import.meta.url);
 const resultRoot = resolve('test-results/browser-coverage');
 const outputRoot = resolve('coverage/browser');
+const testReportPath = resolve(resultRoot, 'playwright-report.json');
 await rm(outputRoot, { recursive: true, force: true });
 const cli = require.resolve('@playwright/test/cli');
+// Discover the same full browser suite as test:browser.
 const run = spawnSync(process.execPath, [
-  cli, 'test', ...["tests/browser/binding.spec.mjs"], '--output=' + resultRoot,
+  cli, 'test', '--output=' + resultRoot, '--reporter=line,json',
 ], {
-  env: { ...process.env, PALMUI_BROWSER_COVERAGE: '1' },
+  env: { ...process.env, PALMUI_BROWSER_COVERAGE: '1', PLAYWRIGHT_JSON_OUTPUT_FILE: testReportPath },
   stdio: 'inherit',
 });
 if (run.error) throw run.error;
 if (run.status !== 0) process.exit(run.status ?? 1);
 const files = await collectFiles(resultRoot, path => basename(path) === 'browser-coverage.json');
+const { stats } = JSON.parse(await readFile(testReportPath, 'utf8'));
+const completedTests = stats.expected + stats.flaky;
+if (files.length !== completedTests) {
+  throw new Error(`Incomplete browser coverage: ${files.length} captures for ${completedTests} completed tests`);
+}
 const captures = await Promise.all(files.map(async path => JSON.parse(await readFile(path, 'utf8'))));
 const report = await summarizeBrowserCoverage(captures, resolve('dist'), outputRoot, { allowUnobserved: true });
 console.table(report.modules.map(row => ({ file: row.file, lines: row.lines.pct, functions: row.functions.pct, 'V8 blocks': row.v8Blocks.pct })));
