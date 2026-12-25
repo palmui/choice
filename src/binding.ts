@@ -28,6 +28,20 @@ interface SelectionModel<T, V> {
 const mountedGroups = new WeakSet<HTMLElement>()
 const mountedButtons = new WeakSet<HTMLButtonElement>()
 const mountedScrollers = new WeakSet<HTMLElement>()
+/** Eligibility for keyboard navigation is narrower than owner-driven selection. */
+function keyboardAvailable(button: HTMLButtonElement): boolean {
+  if(button.matches(':disabled'))return false
+  if(typeof button.checkVisibility==='function'){
+    if(!button.checkVisibility({visibilityProperty:true}))return false
+  }else if(!button.getClientRects().length||button.ownerDocument.defaultView?.getComputedStyle(button).visibility!=='visible')return false
+  // Inertness follows the composed tree, including slots and shadow hosts.
+  for(let node:Element|null=button;node;){
+    if(node.hasAttribute('inert'))return false
+    const tree=node.getRootNode()
+    node=node.assignedSlot??node.parentElement??('host' in tree?(tree as ShadowRoot).host:null)
+  }
+  return true
+}
 function bindSelection<T, V>(root: HTMLElement, buttons: readonly ChoiceButton<T>[], initial: V, options: SelectionOptions<V>, model: SelectionModel<T,V>): SelectionBinding<V> {
   if(mountedGroups.has(root))throw new Error('Choice group already mounted')
   const items = [...buttons]
@@ -58,8 +72,13 @@ function bindSelection<T, V>(root: HTMLElement, buttons: readonly ChoiceButton<T
       button.disabled=disabled || originallyDisabled[index]!
       if(!current())return
     }
-    const records=items.map(({value,button})=>({value,disabled:button.matches(':disabled')}))
-    const stop=choiceTabStop(records,selected,disabled)
+    let stop:number|undefined
+    if(model.single&&!disabled){
+      const available=items.map(({value,button})=>({value,disabled:!keyboardAvailable(button)}))
+      // If the entire group is not rendered yet, retain its logical tab
+      // stop so showing it later does not require another model update.
+      stop=choiceTabStop(available,selected)??choiceTabStop(items.map(({value,button})=>({value,disabled:button.matches(':disabled')})),selected)
+    }
     for(const [index,{button,value}] of items.entries()) {
       const active=selected.has(value)
       button.toggleAttribute('data-selected',active)
@@ -107,7 +126,7 @@ function bindSelection<T, V>(root: HTMLElement, buttons: readonly ChoiceButton<T
     function click(event:MouseEvent){if(!event.defaultPrevented)select(index)}
     function keyboard(event:KeyboardEvent){
       if(!model.single || disabled || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)return
-      const enabled=enabledChoices(items.map(item=>({value:item.value,disabled:item.button.matches(':disabled')})),disabled)
+      const enabled=enabledChoices(items.map(item=>({value:item.value,disabled:!keyboardAvailable(item.button)})),disabled)
       const rtl=button.ownerDocument.defaultView?.getComputedStyle(button).direction==='rtl'
       const next=choiceKey(enabled,index,event.key,rtl)
       if(next===undefined)return
@@ -117,7 +136,7 @@ function bindSelection<T, V>(root: HTMLElement, buttons: readonly ChoiceButton<T
       const chosen=items[next]
       // Consumer callbacks may replace the selection or intentionally move focus.
       if(!destroyed&&!disabled&&!readonly&&chosen&&model.selected(value).has(chosen.value)&&
-         (button.getRootNode() as Document|ShadowRoot).activeElement===button&&!chosen.button.matches(':disabled'))chosen.button.focus()
+         (button.getRootNode() as Document|ShadowRoot).activeElement===button&&keyboardAvailable(chosen.button))chosen.button.focus()
     }
     button.addEventListener('click',click);button.addEventListener('keydown',keyboard)
     cleanup.push(()=>{button.removeEventListener('click',click);button.removeEventListener('keydown',keyboard)})
