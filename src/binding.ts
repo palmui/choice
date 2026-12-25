@@ -254,6 +254,24 @@ export function mountCategoryPickerScroll(viewport:HTMLElement,track:HTMLElement
     if(delta)viewport.scrollBy({left:delta/scale,behavior:'instant'})
   }
   const focus=(event:FocusEvent)=>reveal(event.target as HTMLElement|null)
+  // ResizeObserver also delivers an initial notification. Only a genuine
+  // width change may restore an already-focused choice; ordinary scroll
+  // events and the initial notification must respect manual exploration.
+  const geometry=()=>[viewport.clientWidth,viewport.scrollWidth,track.getBoundingClientRect().width]
+  let previousGeometry=geometry()
+  function refreshGeometry(){
+    if(destroyed)return
+    const next=geometry()
+    const changed=next.some((value,index)=>value!==previousGeometry[index])
+    previousGeometry=next
+    const tree=viewport.getRootNode() as Document|ShadowRoot
+    const active=tree.activeElement
+    refresh()
+    // Refresh can recover edge focus or trigger application reactions.
+    // Do not move the scroll position for a new owner or outside focus.
+    if(changed&&!destroyed&&active&&tree.activeElement===active&&
+       active.getAttribute('aria-checked')==='true'&&!active.matches(':disabled'))reveal(active as HTMLElement)
+  }
   let selected:HTMLElement|null=null
   function revealSelection(){
     const next=track.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')
@@ -265,11 +283,11 @@ export function mountCategoryPickerScroll(viewport:HTMLElement,track:HTMLElement
   if(viewport.id){left.setAttribute('aria-controls',viewport.id);right.setAttribute('aria-controls',viewport.id)}
   viewport.addEventListener('scroll',refresh,{passive:true});viewport.addEventListener('focusin',focus)
   left.addEventListener('click',prev);right.addEventListener('click',next)
-  const observer=view.ResizeObserver?new view.ResizeObserver(refresh):undefined
+  const observer=view.ResizeObserver?new view.ResizeObserver(refreshGeometry):undefined
   const mutation=view.MutationObserver?new view.MutationObserver(revealSelection):undefined
   mutation?.observe(track,{subtree:true,childList:true,attributes:true,attributeFilter:['aria-checked']})
   observer?.observe(viewport);observer?.observe(track)
-  if(!observer)view.addEventListener('resize',refresh)
+  if(!observer)view.addEventListener('resize',refreshGeometry)
   mountedScrollers.add(viewport);refresh();revealSelection()
-  return {refresh,destroy(){if(destroyed)return;destroyed=true;mountedScrollers.delete(viewport);mutation?.disconnect();observer?.disconnect();view.removeEventListener('resize',refresh);viewport.removeEventListener('scroll',refresh);viewport.removeEventListener('focusin',focus);left.removeEventListener('click',prev);right.removeEventListener('click',next)}}
+  return {refresh,destroy(){if(destroyed)return;destroyed=true;mountedScrollers.delete(viewport);mutation?.disconnect();observer?.disconnect();view.removeEventListener('resize',refreshGeometry);viewport.removeEventListener('scroll',refresh);viewport.removeEventListener('focusin',focus);left.removeEventListener('click',prev);right.removeEventListener('click',next)}}
 }
