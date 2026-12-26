@@ -174,16 +174,55 @@ export function mountRadioChoices<T extends string|number|null>(root:HTMLElement
     single:true,copy:value=>value,selected:value=>new Set(value===undefined?[]:[value]),choose:(_,item)=>item,
   })
 }
+/** Keep a focused rating radio inside its own horizontal scrollport.
+ * Independent of selection rendering, so framework adapters can share it. */
+export function mountRatingFocusScroll(root: HTMLElement): () => void {
+  const view = root.ownerDocument.defaultView
+  if (!view) return () => {}
+  let frame: number | undefined
+  function cancel() {
+    if (frame !== undefined) view!.cancelAnimationFrame(frame)
+    frame = undefined
+  }
+  function focus(event: FocusEvent) {
+    const target = event.target
+    if (!(target instanceof view!.HTMLButtonElement) || target.getAttribute('role') !== 'radio') return
+    cancel()
+    // Native focus scrolling and framework rendering may finish after focusin.
+    frame = view!.requestAnimationFrame(() => {
+      frame = undefined
+      if (!root.isConnected || !root.contains(target) || target.matches(':disabled') ||
+          (root.getRootNode() as Document | ShadowRoot).activeElement !== target) return
+      if (root.scrollWidth <= root.clientWidth ||
+          !['auto', 'scroll'].includes(view!.getComputedStyle(root).overflowX)) return
+      const bounds = root.getBoundingClientRect()
+      const scale = root.offsetWidth ? bounds.width / root.offsetWidth : 0
+      if (!Number.isFinite(scale) || scale <= 0) return
+      const start = bounds.left + root.clientLeft * scale
+      const end = start + root.clientWidth * scale
+      const rect = target.getBoundingClientRect()
+      const delta = rect.left < start ? rect.left - start : Math.max(0, rect.right - end)
+      if (delta) root.scrollBy({ left: delta / scale, behavior: 'instant' })
+    })
+  }
+  root.addEventListener('focusin', focus)
+  return () => { cancel(); root.removeEventListener('focusin', focus) }
+}
 export interface RatingPickerOptions extends SelectionOptions<number|null>{
   readonly value?:number|null
 }
 export function mountRatingPicker(root:HTMLElement,buttons:readonly ChoiceButton<number>[],options:RatingPickerOptions={}):SelectionBinding<number|null>{
   const allowed=new Set(buttons.map(item=>item.value))
   const normalize=(value:number|null)=>value!==null&&Number.isInteger(value)&&allowed.has(value)&&value>=0&&value<=10?value:null
-  return bindSelection<number,number|null>(root,buttons,options.value??null,{...options,animate:false},{
+  const binding=bindSelection<number,number|null>(root,buttons,options.value??null,{...options,animate:false},{
     single:true,copy:normalize,selected:value=>new Set(value===null?[]:[value]),choose:(_,item)=>item,
     render(value){const tone=ratingTone(value);if(tone)root.setAttribute('data-rating-tone',tone);else root.removeAttribute('data-rating-tone')},
   })
+  const stop=mountRatingFocusScroll(root)
+  return {
+    get value(){return binding.value},setValue:binding.setValue,setDisabled:binding.setDisabled,setReadonly:binding.setReadonly,
+    destroy(){stop();binding.destroy()},
+  }
 }
 /** A disappearing edge may recover focus only while no new owner has accepted it. */
 function canRecoverEdgeFocus(viewport:HTMLElement,previous:Element|null):boolean {

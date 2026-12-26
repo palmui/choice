@@ -71,6 +71,13 @@ function selected(state, score, notifications) {
   const item = state.items.find(item => item.value === score)
   expect(item.focused).toBe(true)
 }
+function focusedVisible(state) {
+  const item = state.items.find(item => item.focused)
+  expect(item, JSON.stringify(state)).toBeDefined()
+  expect(item.visibleLeft, JSON.stringify(item)).toBeGreaterThanOrEqual(-1)
+  expect(item.visibleRight, JSON.stringify(item)).toBeGreaterThanOrEqual(-1)
+  expect(item.hit, JSON.stringify(item)).toBe(true)
+}
 function allVisible(state) {
   for (const item of state.items) {
     expect(item.visibleLeft, JSON.stringify(item)).toBeGreaterThanOrEqual(-1)
@@ -84,6 +91,9 @@ for (const width of [240, 288, 388, 808]) for (const textSize of [16, 24, 32]) f
 }
 for (const width of [240, 288, 388]) for (const textSize of [16, 32]) for (const variant of ['nps', 'compact']) {
   configs.push({ width, textSize, clip: true, variant, direction: 'rtl', bordered: true, motion: 'no-preference' })
+}
+for (const width of [240, 288, 388]) for (const textSize of [16, 32]) {
+  configs.push({ width, textSize, clip: true, variant: 'compact', direction: 'ltr', bordered: true, motion: 'no-preference' })
 }
 for (const config of configs) {
   const { width, textSize, clip, variant, direction, bordered, motion } = config
@@ -100,14 +110,17 @@ for (const config of configs) {
       expect(await read()).toMatchObject({ value: 7, changes: [], outside: true })
       await page.keyboard.press('Tab'); await settle()
       selected(await read(), 7, [])
+      if (variant === 'compact') focusedVisible(await read())
       await page.keyboard.press('End'); await settle()
       const high = await read()
       contained(high); selected(high, 10, [10])
       if (variant === 'nps') allVisible(high)
+      else focusedVisible(high)
       await page.keyboard.press('Home'); await settle()
       const first = variant === 'nps' ? 0 : 1
       const low = await read()
       contained(low); selected(low, first, [10, first])
+      if (variant === 'compact') focusedVisible(low)
       if (variant === 'nps') {
         allVisible(low)
         expect(low.scrollWidth).toBeLessThanOrEqual(low.clientWidth + 1)
@@ -115,5 +128,49 @@ for (const config of configs) {
         if (width === 288 && textSize === 32) expect(new Set(low.items.map(item => item.rowTop)).size).toBeGreaterThan(1)
       }
     } finally { await page.evaluate(() => ratingLayout.dispose()) }
+  })
+}
+
+for (const direction of ['ltr', 'rtl']) {
+  test(`rating focus scroll ownership ${direction}: manual scroll, moved focus and teardown`, async ({ page }) => {
+    await page.goto('/tests/browser/category-layout-fixture.html')
+    const result = await page.evaluate(async direction => {
+      const { mountRatingFocusScroll } = await import('/dist/index.js')
+      const host = document.createElement('div')
+      const root = document.createElement('div'), target = document.createElement('button'), outside = document.createElement('button')
+      const track = document.createElement('div')
+      root.style.cssText = 'width:120px;overflow-x:auto;direction:' + direction
+      track.style.cssText = 'width:480px;display:flex;justify-content:flex-end'
+      target.style.cssText = 'width:40px;height:30px'; target.setAttribute('role','radio'); target.textContent = '10'
+      track.append(target); root.append(track); host.append(root, outside); document.body.append(host)
+      const frames = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      const visible = () => { const r = root.getBoundingClientRect(), b = target.getBoundingClientRect(); return b.left >= r.left-1 && b.right <= r.right+1 }
+      let stop = mountRatingFocusScroll(root)
+      try {
+        outside.focus()
+        root.scrollLeft = 0
+        target.focus({preventScroll:true})
+        await frames()
+        const revealed = visible()
+        root.scrollLeft = 0
+        await frames()
+        const manual = root.scrollLeft === 0 && !visible()
+        outside.focus()
+        target.focus({preventScroll:true})
+        outside.focus({preventScroll:true})
+        await frames()
+        const redirected = root.scrollLeft === 0 && document.activeElement === outside
+        target.focus({preventScroll:true})
+        stop(); stop()
+        await frames()
+        const cancelled = root.scrollLeft === 0 && document.activeElement === target
+        outside.focus()
+        stop = mountRatingFocusScroll(root)
+        target.focus({preventScroll:true})
+        await frames()
+        return { revealed, manual, redirected, cancelled, remount: visible() }
+      } finally { stop(); host.remove() }
+    }, direction)
+    expect(result).toEqual({ revealed: true, manual: true, redirected: true, cancelled: true, remount: true })
   })
 }
